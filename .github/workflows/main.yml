@@ -1,0 +1,60 @@
+name: Windows RDP (Tailscale)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rdp:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Enable RDP
+        shell: powershell
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+          Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name 'UserAuthentication' -Value 1
+
+      - name: Create Admin User
+        shell: powershell
+        run: |
+          $username = 'RDP'
+          $password = 'RootUser123!'
+
+          net user $username $password /add
+          net localgroup administrators $username /add
+
+          Write-Host "======================================="
+          Write-Host "RDP Username: $username"
+          Write-Host "RDP Password: $password"
+          Write-Host "======================================="
+
+      - name: Download Tailscale
+        shell: powershell
+        run: |
+          Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe" -OutFile "tailscale-setup.exe"
+
+      - name: Install Tailscale
+        shell: powershell
+        run: |
+          Start-Process -FilePath ".\\tailscale-setup.exe" -ArgumentList "/quiet" -Wait
+
+      - name: Start Tailscale
+        shell: powershell
+        run: |
+          & "C:\Program Files\Tailscale\tailscale.exe" up --hostname github-rdp
+
+      - name: Show Tailscale IP
+        shell: powershell
+        run: |
+          Start-Sleep -Seconds 10
+          & "C:\Program Files\Tailscale\tailscale.exe" ip
+
+      - name: Keep Runner Alive
+        shell: powershell
+        run: |
+          Write-Host "RDP actif..."
+          while ($true) {
+            Start-Sleep -Seconds 300
+          }
